@@ -1,0 +1,34 @@
+@startuml
+title Получение списка заказов и обновление статуса заказа (MES, Cache-Aside)
+
+actor Operator
+participant "MES Frontend" as Front
+participant "MES Backend" as MES
+participant "Cache (Redis)" as Cache
+participant "MES DB" as DB
+
+== Получение списка заказов ==
+Operator -> Front: Открыть страницу заказов
+Front -> MES: Запрос списка заказов (GET /orders)
+MES -> Cache: Проверка наличия кеша списка заказов (GET orders_list)
+alt Кеш найден
+    Cache --> MES: Вернуть список заказов из кеша
+    MES -> Front: Вернуть список заказов (из кеша)
+else Кеша нет или устарел
+    Cache --> MES: Нет данных / устарело
+    MES -> DB: Запрос списка заказов
+    DB --> MES: Список заказов
+    MES -> Cache: Сохранить список заказов в кеш
+    MES -> Front: Вернуть список заказов (из БД)
+end
+
+== Обновление статуса заказа ==
+Operator -> Front: Изменить статус заказа
+Front -> MES: Обновить статус заказа (PATCH /orders/{id})
+MES -> DB: Записать новый статус заказа
+DB --> MES: Статус обновлён
+MES -> Cache: Инвалидация кеша списка заказов (delete orders_list)
+MES -> Cache: Инвалидация кеша конкретного заказа (delete order_{id})
+MES -> Front: Ответ об успешном изменении
+
+@enduml
